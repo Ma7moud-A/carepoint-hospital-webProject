@@ -1,6 +1,34 @@
 /* Homepage welcome */
+html {
+    --header-height: 77px;
+    scroll-padding-top: calc(var(--header-height) + 16px);
+}
+
+.skip-link {
+    z-index: 11;
+}
+
 .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
     border-bottom: 1px solid rgb(255 255 255 / 14%);
+}
+
+.header-inner {
+    gap: 8px 16px;
+}
+
+.site-nav a {
+    display: grid;
+    min-height: 44px;
+    align-items: center;
+    padding-inline: 12px;
+    border-radius: var(--control-radius);
+}
+
+.site-nav a:hover {
+    background: rgb(255 255 255 / 10%);
 }
 
 .carepoint-monogram {
@@ -17,7 +45,7 @@
     isolation: isolate;
     display: grid;
     align-items: center;
-    min-block-size: calc(100svh - 69px);
+    min-block-size: calc(100svh - var(--header-height));
     padding-block: clamp(32px, 6vw, 96px);
     overflow: clip;
     background: linear-gradient(130deg, var(--navy) 35%, #103e49);
@@ -193,23 +221,38 @@
 
 .workflow-link {
     display: grid;
-    height: 2px;
     place-items: center;
+    min-height: 24px;
+}
+
+.workflow-link::before,
+.workflow-link span {
+    grid-area: 1 / 1;
     background: var(--welcome-teal);
+}
+
+.workflow-link::before {
+    width: 100%;
+    height: 2px;
+    content: "";
 }
 
 .workflow-link span {
     display: grid;
-    width: 19px;
-    height: 19px;
-    margin-top: -9px;
+    width: 22px;
+    height: 22px;
     place-items: center;
     border-radius: 50%;
-    background: var(--welcome-teal);
     color: var(--navy);
-    font-size: 18px;
-    font-weight: bold;
-    line-height: 1;
+}
+
+.workflow-link span::before {
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid;
+    border-bottom: 2px solid;
+    content: "";
+    transform: translateX(-1px) rotate(-45deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -276,8 +319,21 @@
 }
 
 @media (max-width: 580px) {
+    html {
+        --header-height: 109px;
+    }
+
+    .header-inner {
+        flex-direction: column;
+        padding-block: 10px;
+    }
+
+    .site-nav {
+        justify-content: center;
+        gap: 8px;
+    }
+
     .hero {
-        min-block-size: calc(100svh - 108px);
         padding-block: 32px;
     }
 
@@ -323,14 +379,16 @@
     .records-panel { --arrival-x: 13%; --arrival-y: 25%; }
 
     .workflow-link {
-        width: 2px;
-        height: 24px;
-        margin-inline: auto;
+        min-height: 36px;
     }
 
-    .workflow-link span {
-        margin: 0 0 0 -8px;
-        rotate: 90deg;
+    .workflow-link::before {
+        width: 2px;
+        height: 100%;
+    }
+
+    .workflow-link span::before {
+        transform: translateY(-1px) rotate(45deg);
     }
 }
 
@@ -343,10 +401,6 @@
 .browse-button:active,
 .reset-button:active {
     transform: translateY(1px);
-}
-
-#our-doctors {
-    scroll-margin-top: 20px;
 }
 
 /* Directory filters */

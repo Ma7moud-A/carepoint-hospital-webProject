@@ -1,3 +1,9 @@
+const siteHeader = document.querySelector(".site-header");
+
+new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty("--header-height", `${entry.target.offsetHeight}px`);
+}).observe(siteHeader, { box: "border-box" });
+
 const welcomeHero = document.querySelector(".hero");
 const hoverMotion = window.matchMedia(
     "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)"

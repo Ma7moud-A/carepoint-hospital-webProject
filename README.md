@@ -22,13 +22,14 @@ and verification against the hosting database are pending.
 
 ## Main features
 
-- The homepage header uses a CP monogram. The welcome text explains how
-  visitors can browse the doctors directory, and the panels describe staff work.
+- The sticky homepage header uses a CP monogram and stacks the navigation below
+  the brand on phones. The doctors directory opens below the header when reached
+  through either homepage link.
 - A public welcome page with illustrated Reception, Doctor, and Medical Records
   panels that connect on page load. A teal halo follows the mouse across the
   navy hero outside the illustration frame. An ECG arrow circles the frame
   and stays at the front of the signal as the layout resizes. The signal traces a heart
-  built into the border.
+  built into the border. Centered arrows point down between the panels on phones.
   Reduced motion shows a static design.
 - Staff login and role-specific dashboards for administrators, receptionists,
   and doctors.
