@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/doctor-photos.php';
+
 // The table and column names below are application constants. Request values are bound.
 function hospital_modules(): array
 {
@@ -50,6 +52,7 @@ function module_rows(string $module, array $user, array $filters = []): array
             ? "DATE_FORMAT(t.$column, '%Y-%m-%dT%H:%i:%s') AS `dateTime`"
             : "t.$column AS `$key`";
     }
+    if ($module === 'doctors') $columns[] = 't.PhotoPath AS photoPath';
     if ($module === 'departments') {
         $columns[] = '(SELECT COUNT(*) FROM Doctor d WHERE d.DepartmentID = t.DepartmentID) AS doctorCount';
     }
@@ -105,6 +108,7 @@ function module_rows(string $module, array $user, array $filters = []): array
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
     $rows = hospital_rows('SELECT ' . implode(', ', $columns) . " FROM $table t$where ORDER BY t.$id", $values);
     foreach ($rows as &$row) {
+        if ($module === 'doctors') $row['photoPath'] = safe_doctor_photo_path($row['photoPath']);
         foreach (['id','departmentId','patientId','doctorId','appointmentId','doctorCount'] as $key) {
             if (isset($row[$key])) $row[$key] = (int) $row[$key];
         }
@@ -191,7 +195,7 @@ function account_password($password): string
     return password_hash($password, PASSWORD_DEFAULT);
 }
 
-function change_module(string $module, array $user, array $body): array
+function change_module(string $module, array $user, array $body, ?array $upload = null, bool $removePhoto = false): array
 {
     [$table, $pk, , $mapping, $required] = hospital_modules()[$module];
     $action = $body['action'] ?? '';
@@ -211,6 +215,8 @@ function change_module(string $module, array $user, array $body): array
     if (!is_array($data)) invalid_field('request data');
 
     $db = database();
+    $newPhoto = null;
+    $oldPhoto = null;
     mysqli_begin_transaction($db);
     try {
         $original = $id === null ? null : (hospital_rows("SELECT * FROM $table WHERE $pk = ? FOR UPDATE", [$id])[0] ?? null);
@@ -219,6 +225,7 @@ function change_module(string $module, array $user, array $body): array
         }
         if ($action === 'delete') {
             hospital_query("DELETE FROM $table WHERE $pk = ?", [$id]);
+            if ($module === 'doctors') $oldPhoto = $original['PhotoPath'];
         } elseif ($action === 'active') {
             if (!is_bool($data['active'] ?? null) || ($id === (int) $user['UserID'] && !$data['active'])) {
                 respond(422, ['message' => 'You cannot deactivate the account you are using.']);
@@ -256,6 +263,11 @@ function change_module(string $module, array $user, array $body): array
                 if ($fields['Role'] !== 'Doctor') $fields['DoctorID'] = null;
                 if ($action === 'create') $fields['PasswordHash'] = account_password($data['password'] ?? null);
             }
+            if ($module === 'doctors' && ($upload !== null || $removePhoto)) {
+                $newPhoto = $upload === null ? null : save_doctor_photo($upload);
+                $fields['PhotoPath'] = $newPhoto;
+                $oldPhoto = $original['PhotoPath'] ?? null;
+            }
             if ($action === 'create') {
                 $columns = implode(', ', array_keys($fields));
                 $parameters = implode(', ', array_fill(0, count($fields), '?'));
@@ -267,9 +279,10 @@ function change_module(string $module, array $user, array $body): array
             }
         }
         mysqli_commit($db);
-    } catch (mysqli_sql_exception $error) {
+    } catch (Throwable $error) {
+        delete_doctor_photo($newPhoto);
         mysqli_rollback($db);
-        if (in_array($error->getCode(), [1062,1205,1213,1451,1452], true)) {
+        if ($error instanceof mysqli_sql_exception && in_array($error->getCode(), [1062,1205,1213,1451,1452], true)) {
             $message = match ($error->getCode()) {
                 1062 => 'A record already uses this unique value or linked appointment.',
                 1451 => 'This record is linked to other records and cannot be deleted.',
@@ -280,5 +293,6 @@ function change_module(string $module, array $user, array $body): array
         }
         throw $error;
     }
+    delete_doctor_photo($oldPhoto);
     return ['id' => $id];
 }

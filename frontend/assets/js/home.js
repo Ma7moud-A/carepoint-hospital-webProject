@@ -89,6 +89,51 @@ new ResizeObserver(fitSceneFrame).observe(teamScene);
 updateFrameMotion();
 frameMotion.addEventListener("change", updateFrameMotion);
 
+const carePanels = [...teamScene.querySelectorAll(".care-panel")];
+const rotationButton = teamScene.querySelector(".care-rotation");
+let activePanel = carePanels.findIndex((panel) => panel.getAttribute("aria-pressed") === "true");
+let rotationTimer;
+let rotationPaused = false;
+
+function selectCarePanel(index) {
+    activePanel = index;
+    const positions = ["center", "right", "left"];
+    carePanels.forEach((panel, panelIndex) => {
+        const offset = (panelIndex - activePanel + carePanels.length) % carePanels.length;
+        panel.dataset.position = positions[offset];
+        panel.setAttribute("aria-pressed", String(offset === 0));
+    });
+}
+
+function updateCareRotation() {
+    clearInterval(rotationTimer);
+    rotationButton.hidden = !frameMotion.matches;
+    rotationButton.textContent = rotationPaused ? "Resume rotation" : "Pause rotation";
+    if (!frameMotion.matches || rotationPaused || document.hidden) return;
+
+    rotationTimer = setInterval(() => {
+        if (!teamScene.querySelector(".care-panel:focus-visible") &&
+            !(hoverMotion.matches && teamScene.querySelector(".care-panel:hover"))) {
+            selectCarePanel((activePanel + 1) % carePanels.length);
+        }
+    }, 2600);
+}
+
+for (const [index, panel] of carePanels.entries()) {
+    panel.addEventListener("click", () => {
+        selectCarePanel(index);
+        updateCareRotation();
+    });
+}
+
+rotationButton.addEventListener("click", () => {
+    rotationPaused = !rotationPaused;
+    updateCareRotation();
+});
+frameMotion.addEventListener("change", updateCareRotation);
+document.addEventListener("visibilitychange", updateCareRotation);
+updateCareRotation();
+
 const controls = document.querySelector("#directory-controls");
 const searchInput = document.querySelector("#doctor-search");
 const specialtySelect = document.querySelector("#doctor-specialty");
@@ -139,10 +184,7 @@ const directoryRetry = document.querySelector("#directory-retry");
 function doctorCard(doctor) {
     const card = document.createElement("li");
     card.className = "doctor-card";
-    const initials = document.createElement("span");
-    initials.className = "doctor-avatar";
-    initials.setAttribute("aria-hidden", "true");
-    initials.textContent = (doctor.firstName[0] + doctor.lastName[0]).toUpperCase();
+    card.append(createDoctorPortrait(doctor.photoPath));
     const name = document.createElement("h3");
     name.textContent = `Dr. ${doctor.firstName} ${doctor.lastName}`;
     const specialty = document.createElement("p");
@@ -151,7 +193,7 @@ function doctorCard(doctor) {
     const location = document.createElement("p");
     location.className = "doctor-location";
     location.textContent = [doctor.department, doctor.location].filter(Boolean).join(" · ");
-    card.append(initials, name, specialty, location);
+    card.append(name, specialty, location);
     return { card, name: name.textContent.toLowerCase(), specialty: doctor.specialty };
 }
 

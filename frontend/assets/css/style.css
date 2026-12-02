@@ -187,17 +187,14 @@ select:focus-visible {
     background: var(--white);
 }
 
-.doctor-avatar {
-    display: grid;
-    width: 46px;
-    height: 46px;
+.doctor-portrait {
+    display: block;
+    width: 72px;
+    height: 72px;
     margin-bottom: 14px;
-    place-items: center;
-    border: 1px solid var(--teal);
     border-radius: 50%;
     background: var(--teal-light);
-    color: var(--teal-dark);
-    font-weight: bold;
+    object-fit: cover;
 }
 
 .doctor-specialty {

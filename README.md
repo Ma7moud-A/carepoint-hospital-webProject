@@ -25,12 +25,12 @@ and verification against the hosting database are pending.
 - The sticky homepage header uses a CP monogram and stacks the navigation below
   the brand on phones. The doctors directory opens below the header when reached
   through either homepage link.
-- A public welcome page with illustrated Reception, Doctor, and Medical Records
-  panels that connect on page load. A teal halo follows the mouse across the
-  navy hero outside the illustration frame. An ECG arrow circles the frame
-  and stays at the front of the signal as the layout resizes. The signal traces a heart
-  built into the border. Centered arrows point down between the panels on phones.
-  Reduced motion shows a static design.
+- The homepage’s animated ECG and heart frame surrounds fictional photos labeled
+  Building A, Building B, and Building C. The carousel centers each building in turn
+  and includes a pause control and reduced-motion support.
+- Administrators can preview, upload, replace, or remove doctor profile photos.
+  The public directory and staff Doctors cards share borderless circular photos
+  and a neutral fallback.
 - Staff login and role-specific dashboards for administrators, receptionists,
   and doctors.
 - Management screens for departments, doctors, patients, appointments, and
@@ -92,14 +92,15 @@ that keep sample edits in browser storage.
 
 ### Local database and login
 
-Requirements: PHP 8.0+ with MySQLi and mysqlnd, MySQL/MariaDB, and a PHP web server
+Requirements: PHP 8.0+ with MySQLi, mysqlnd and Fileinfo, MySQL/MariaDB, and a PHP web server
 (XAMPP is available on the development machine).
 
 1. Start MySQL. Create a dedicated database, such as `carepoint_dev`, using
    phpMyAdmin. Import `backend/sql/hospital-hosted.sql` into that database.
    This copy preserves the supplied tables and sample data but omits database
    creation/deletion statements. Import only into an empty database.
-2. Apply `backend/sql/001-doctor-accounts.sql` once.
+2. Apply `backend/sql/001-doctor-accounts.sql` and then
+   `backend/sql/002-doctor-photos.sql` once each.
 3. Copy `backend/config/database.example.php` to
    `backend/config/database.local.php`. Enter your database settings in this
    ignored server-side file. Never commit it.
@@ -111,14 +112,15 @@ Requirements: PHP 8.0+ with MySQLi and mysqlnd, MySQL/MariaDB, and a PHP web ser
    `password_hash()`; the command never prints passwords. On macOS or a PHP
    installation on PATH, use `php` instead of the Windows executable path.
 6. From the project root, run `C:\xampp\php\php.exe -S 127.0.0.1:8080 -t . router.php`.
-   Open `http://127.0.0.1:8080/frontend/login.html`. The development server is
+   Open `http://127.0.0.1:8080/frontend/index.html` for the public homepage or
+   `http://127.0.0.1:8080/frontend/login.html` for staff login. The development server is
    for local use only. The router serves the frontend and API and blocks
    requests to project files such as database configuration and SQL scripts.
 
-On this development machine, `carepoint_dev` has already been created, imported,
-and migrated. Private local configuration and generated demo passwords are in
-the ignored files above. MySQL and the local PHP server were started for testing.
-Use the existing setup rather than importing it again. XAMPP's local root account
+On this development machine, `carepoint_dev` already contains the base schema
+and doctor-account migration. Apply the photo migration to that database if its
+`Doctor` table still lacks `PhotoPath`. Keep using the existing private database
+configuration and demo accounts. XAMPP's local root account
 is used only for local development; use the hosting panel's assigned account live.
 
 Live Server does not execute PHP. Use the PHP URL for authentication; frontend
@@ -127,13 +129,48 @@ Opening the login HTML directly shows a link to the local PHP URL. The fields
 remain editable when the server is unreachable, and sign-in becomes available
 once the page has connected.
 
-### Documented schema change
+### Documented schema changes
 
 `001-doctor-accounts.sql` adds nullable, unique `Users.DoctorID`, referencing
 `Doctor.DoctorID` with `ON UPDATE CASCADE ON DELETE RESTRICT`. Other roles can
 leave it NULL. Doctor logins require a valid mapping; the supplied `doctor1`
 account is linked to Doctor 1. This follows the assignment's recommended
 extension. Existing keys, constraints, and tables are preserved.
+
+`002-doctor-photos.sql` adds nullable `Doctor.PhotoPath`. Existing doctors
+start with a NULL value. The field stores a generated relative path such as
+`doctor-photos/<32 hexadecimal characters>.jpg`. The original schema files
+and existing constraints are preserved.
+
+#### Apply the photo migration locally or on InfinityFree
+
+1. In phpMyAdmin, select the existing CarePoint database. On InfinityFree,
+   open phpMyAdmin for the assigned database in the hosting control panel.
+2. Choose **Import**, select `backend/sql/002-doctor-photos.sql`, and run the
+   import once. Confirm that **Doctor → Structure** shows a nullable
+   `PhotoPath` column. For a fresh install, import the base schema and
+   `001-doctor-accounts.sql` first.
+3. Ensure PHP can write to `backend/storage/doctor-photos/`. On InfinityFree,
+   upload that directory and its hidden `.htaccess` inside the site's
+   `htdocs` alongside the application files. Keep the SQL migration on your
+   machine and import it through phpMyAdmin.
+   [InfinityFree guidance on protected directories](https://forum.infinityfree.com/t/config-php-file-disappears-when-i-upload/91536/2)
+4. With the site open in the browser, verify that direct access to
+   `backend/storage/doctor-photos/` is denied on the host. The public image
+   endpoint serves only generated paths currently assigned to a doctor.
+
+#### Test doctor photos
+
+1. Sign in as Administrator and open **Doctors → Add doctor**. Fill in the
+   details, choose a fictional JPEG, PNG, or WebP, review the preview, and save.
+2. Reload and check the staff card and the public **Our Doctors** directory for
+   the same photo. Edit the doctor without selecting another file and verify
+   that the photo is retained.
+3. Edit again, choose a replacement, and save. Both cards should show the new
+   image. Edit, select **Remove current photo**, and save to see the fallback.
+4. Try a file above 2 MiB, an image over 4096 pixels on either side, or a
+   different file type. The current photo should remain after rejection.
+   Confirm that a Receptionist can view the photo but has no photo editor.
 
 ### Authentication API
 
@@ -172,7 +209,8 @@ account password invalidates sessions opened with the old password.
 | `backend/api/staff.php?module=departments` | GET | `{"data":{"departments":[{"id":1,"name":"Cardiology","doctorCount":2}]}}` plus applicable reference lists. |
 | `backend/api/staff.php?module=doctors&search=Ahmad` | GET | `{"ids":[1]}`. The server applies search and filters to accessible rows in MySQL. |
 | `backend/api/staff.php?module=departments` | POST | Example body `{"action":"create","data":{"name":"Sample Unit","location":"Building A","phone":""}}`. Returns `{"id":7}` with 201 for create or 200 for other changes. Send the session's `X-CSRF-Token`. |
-| `backend/api/public/doctors.php` | GET | Public list of doctor name, specialty, department, and location. Response example `{"doctors":[{"id":1,"firstName":"Ahmad","lastName":"Khalil","specialty":"Cardiology","department":"Cardiology","location":"Building A"}]}`. |
+| `backend/api/public/doctors.php` | GET | Public list of doctor name, specialty, department, location, and nullable relative `photoPath`. Response example `{"doctors":[{"id":1,"firstName":"Ahmad","lastName":"Khalil","specialty":"Cardiology","department":"Cardiology","location":"Building A","photoPath":null}]}`. |
+| `backend/api/public/doctor-photo.php?path=…` | GET | Streams an assigned JPEG, PNG, or WebP from protected storage. Unknown and unassigned paths return 404. |
 
 Allowed module names are `departments`, `doctors`, `patients`, `appointments`,
 `medical-records`, and `users`. Staff searches support the relevant filters
@@ -182,13 +220,16 @@ to role and foreign-key restrictions. The Users module uses `active` and
 operations on existing records. Specify `data.active` as a JSON boolean and
 `data.password` as a string. Administrators cannot deactivate or remove their
 own administrator role. The server returns 409 when database relationships or
-unique values prevent a write.
+unique values prevent a write. Doctor photo changes use multipart POST to the
+same staff endpoint with the Administrator session and `X-CSRF-Token`.
+Include the usual JSON object in the `record` field and either the binary
+`photo` part or `removePhoto=1`. Responses remain JSON.
 
 ### Hosted setup (pending deployment)
 
 Create the database through the InfinityFree panel. Import
 `backend/sql/hospital-hosted.sql` into its assigned database, then apply the
-doctor-account migration once. Configure `database.local.php` with the panel's
+doctor-account and doctor-photo migrations once each. Configure `database.local.php` with the panel's
 database hostname, name, username, and password (do not assume localhost).
 Generate demo password hashes locally with PHP and set those hashes through
 the database panel; do not upload the private accounts file or CLI tools.

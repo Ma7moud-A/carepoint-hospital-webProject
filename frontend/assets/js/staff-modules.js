@@ -12,6 +12,11 @@ const moduleEditor = document.querySelector("#module-editor");
 const moduleForm = document.querySelector("#module-form");
 const moduleFields = document.querySelector("#module-fields");
 const moduleError = document.querySelector("#module-error");
+const doctorPhotoEditor = document.querySelector("#doctor-photo-editor");
+const doctorPhotoInput = document.querySelector("#doctor-photo-file");
+const doctorPhotoPreview = document.querySelector("#doctor-photo-preview");
+const doctorPhotoRemove = document.querySelector("#doctor-photo-remove");
+let doctorPhotoPreviewUrl;
 const moduleConfirmation = document.querySelector("#module-confirmation");
 const moduleConfirm = document.querySelector("#module-confirm-action");
 const moduleCancel = document.querySelector("#module-cancel-confirmation");
@@ -117,6 +122,9 @@ function buildModuleCard(row) {
     const heading = element("h3", title);
     heading.id = `module-row-${row.id}`;
     heading.tabIndex = -1;
+    if (currentModule === "doctors") {
+        main.append(createDoctorPortrait(row.photoPath));
+    }
     main.append(meta, heading);
     if (moduleConfig.subtitle) main.append(element("p", moduleConfig.subtitle(row), "module-subtitle"));
 
@@ -189,6 +197,42 @@ function syncDoctorField() {
     }
 }
 
+function updateDoctorPhotoPreview() {
+    if (doctorPhotoPreviewUrl) URL.revokeObjectURL(doctorPhotoPreviewUrl);
+    const photo = doctorPhotoInput.files[0];
+    const acceptedTypes = doctorPhotoInput.accept.split(",");
+    const invalidType = photo?.type && !acceptedTypes.includes(photo.type);
+    const invalidSize = photo && photo.size > 2 * 1024 * 1024;
+    const message = invalidType ? "Choose a JPEG, PNG or WebP image."
+        : invalidSize ? "Choose a photo no larger than 2 MiB." : "";
+    doctorPhotoInput.setCustomValidity(message);
+    doctorPhotoPreviewUrl = photo && !message ? URL.createObjectURL(photo) : undefined;
+    doctorPhotoPreview.src = doctorPhotoPreviewUrl ||
+        doctorPhotoSource(doctorPhotoRemove.checked ? null : editingRow?.photoPath);
+}
+
+if (doctorPhotoEditor) {
+    doctorPhotoInput.addEventListener("change", () => {
+        if (doctorPhotoInput.files.length) doctorPhotoRemove.checked = false;
+        updateDoctorPhotoPreview();
+        doctorPhotoInput.reportValidity();
+    });
+    doctorPhotoRemove.addEventListener("change", () => {
+        if (doctorPhotoRemove.checked) doctorPhotoInput.value = "";
+        updateDoctorPhotoPreview();
+    });
+    doctorPhotoPreview.addEventListener("error", () => {
+        if (doctorPhotoPreview.src !== doctorPhotoPlaceholder.href) {
+            doctorPhotoPreview.src = doctorPhotoPlaceholder.href;
+        }
+    });
+    moduleEditor.addEventListener("close", () => {
+        if (doctorPhotoPreviewUrl) URL.revokeObjectURL(doctorPhotoPreviewUrl);
+        doctorPhotoPreviewUrl = undefined;
+        doctorPhotoPreview.removeAttribute("src");
+    });
+}
+
 function openModuleEditor(row) {
     const blocked = !row && moduleConfig.unavailableAdd?.(moduleRole.value);
     if (blocked) {
@@ -208,6 +252,13 @@ function openModuleEditor(row) {
         makeModuleField(field, "edit", row?.[field.key] ?? field.default ?? ""));
     moduleFields.replaceChildren(...editFields.map(({ wrapper }) => wrapper));
     syncDoctorField();
+    if (doctorPhotoEditor && staffSession?.user.role.toLowerCase() === "administrator") {
+        doctorPhotoEditor.hidden = false;
+        doctorPhotoInput.value = "";
+        doctorPhotoRemove.checked = false;
+        document.querySelector("#doctor-photo-remove-option").hidden = !row?.photoPath;
+        updateDoctorPhotoPreview();
+    }
     moduleEditor.showModal();
     editFields.find(({ control }) => !control.disabled)?.control.focus();
 }
@@ -218,7 +269,7 @@ function showModuleFeedback(message, row) {
     destination?.focus();
 }
 
-async function saveLiveModule(action, id, data) {
+async function saveLiveModule(action, id, data, photo, removePhoto) {
     if (moduleBusy) return;
     moduleBusy = true;
     const submit = moduleForm.querySelector('[type="submit"]');
@@ -227,7 +278,7 @@ async function saveLiveModule(action, id, data) {
     const errorTarget = moduleEditor.open ? moduleError : moduleFeedback;
     let saved = false;
     try {
-        await staffRequest(currentModule, { action, id, data });
+        await staffRequest(currentModule, { action, id, data, photo, removePhoto });
         saved = true;
         if (moduleEditor.open) moduleEditor.close();
         await refreshStaffData(currentModule);
@@ -265,7 +316,7 @@ moduleForm.addEventListener("submit", async (event) => {
 
     if (staffSession) {
         const action = passwordReset ? "password" : editingRow ? "update" : "create";
-        await saveLiveModule(action, editingRow?.id, record);
+        await saveLiveModule(action, editingRow?.id, record, doctorPhotoInput?.files[0], doctorPhotoRemove?.checked);
         return;
     }
 
