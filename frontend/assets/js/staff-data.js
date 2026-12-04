@@ -70,22 +70,13 @@ if (staffSession) delete staffSession.data;
 const sampleScheduleDate = "2026-11-18";
 const appointmentStatuses = ["Scheduled", "Completed", "Cancelled"];
 
-async function staffRequest(module, { filters = {}, action, id, data, photo, removePhoto } = {}) {
+async function staffRequest(module, { filters = {}, action, id, data } = {}) {
     const query = new URLSearchParams({ module, ...filters });
-    const record = JSON.stringify({ action, id, data });
     const options = action ? {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": staffSession.csrfToken },
-        body: record
+        body: JSON.stringify({ action, id, data })
     } : {};
-    if (photo || removePhoto) {
-        const form = new FormData();
-        form.append("record", record);
-        if (photo) form.append("photo", photo);
-        if (removePhoto) form.append("removePhoto", "1");
-        delete options.headers["Content-Type"];
-        options.body = form;
-    }
     const response = await fetch(`../backend/api/staff.php?${query}`, options);
     if (response.status === 401) location.replace("login.html");
     const result = await response.json();
