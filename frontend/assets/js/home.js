@@ -184,7 +184,6 @@ const directoryRetry = document.querySelector("#directory-retry");
 function doctorCard(doctor) {
     const card = document.createElement("li");
     card.className = "doctor-card";
-    card.append(createDoctorPortrait(doctor.photoPath));
     const name = document.createElement("h3");
     name.textContent = `Dr. ${doctor.firstName} ${doctor.lastName}`;
     const specialty = document.createElement("p");
