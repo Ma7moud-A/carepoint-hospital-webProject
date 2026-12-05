@@ -72,7 +72,10 @@ and the database SQL file. The live URL and demo account credentials should be
 provided separately in the submission Excel sheet.
 
 Include the application source (`frontend/`, `backend/`, and `router.php`),
-the README, the SQL setup files, and the course project report in `docs/`.
+the README, the two setup scripts in `backend/sql/`, and the course project
+report PDF in `docs/`. Do not include the old destructive reference SQL file
+from `docs/` in the submission ZIP; the import-safe hosted SQL and its migration
+are the database scripts the instructor needs.
 
 **Use `backend/sql/hospital-hosted.sql` for a clean local or InfinityFree
 database import.** It creates the application tables and inserts fictional
