@@ -1,7 +1,8 @@
--- Import into the database assigned by your hosting panel.
+-- Import this file into an EMPTY database created in phpMyAdmin or your hosting panel.
 -- Hospital Management System Database
 -- MySQL 8+ / MariaDB 10.4+
--- WARNING: This script drops and recreates the hospital database. Back up existing data first.
+-- This script creates the application tables and sample data.
+-- It does NOT create or drop a database. Do not import over existing project data.
 
 
 CREATE TABLE Department (
@@ -176,9 +177,10 @@ INSERT INTO MedicalRecord (RecordID, PatientID, DoctorID, AppointmentID, RecordD
 (20,20,10,20,'2026-02-13','Routine screening','No acute findings','Routine monitoring','Sample training data; not real patient information');
 
 
--- DEMO ACCOUNTS: replace each placeholder with a real BCrypt hash before testing login.
+-- DEMO ACCOUNTS: replace the placeholder hashes before testing login.
 -- Suggested usernames: admin, receptionist, doctor1
--- Generate the hash in Java using a BCrypt library; do not store plain-text passwords.
+-- Generate hashes with PHP password_hash(); see README.md for local and hosted setup.
+-- Never store plain-text passwords in this SQL file.
 INSERT INTO Users (UserID, Username, PasswordHash, FullName, Role, IsActive) VALUES
 (1,'admin','$2a$10$REPLACE.THIS.PLACEHOLDER.WITH.A.REAL.BCRYPT.HASH','System Administrator','Administrator',TRUE),
 (2,'receptionist','$2a$10$REPLACE.THIS.PLACEHOLDER.WITH.A.REAL.BCRYPT.HASH','Front Desk Receptionist','Receptionist',TRUE),
