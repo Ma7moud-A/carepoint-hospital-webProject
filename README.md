@@ -12,22 +12,22 @@ for the SWER353 Web Technologies course at Bethlehem University.
 The local application uses MySQL for staff authentication, the dashboard,
 Departments, Doctors, Patients, Appointments, Medical Records, User Management,
 and the public doctors directory. The dashboard gets Bethlehem weather from
-Open-Meteo. Predeployment acceptance testing and InfinityFree deployment are
-pending.
+Open-Meteo. A public HTTPS deployment is available at
+<https://carepointhospital.site.je/frontend/index.html>.
 
 Implementation smoke checks passed locally for the public doctors endpoint,
 the page and API permissions of all three staff roles, database searches, and
-department create/update/delete and foreign-key protection. Browser acceptance
-and verification against the hosting database are pending.
+department create/update/delete and foreign-key protection. Live checks on
+December 4, 2026 confirmed the public doctors directory and JSON endpoint,
+signed-out protection for the dashboard, Administrator access, department and
+doctor searches, the dashboard appointment date/status filters, and the
+Bethlehem weather widget. See the live acceptance status below. Receptionist
+and Doctor live access, hosted write operations, and mobile/reduced-motion
+browser checks still need team verification.
 
 ## Main features
 
-- The sticky homepage header uses a CP monogram and stacks the navigation below
-  the brand on phones. The doctors directory opens below the header when reached
-  through either homepage link.
-- The homepage’s animated ECG and heart frame surrounds fictional photos labeled
-  Building A, Building B, and Building C. The carousel centers each building in turn
-  and includes a pause control and reduced-motion support.
+- A public Our Doctors page that displays the hospital's doctors.
 - Staff login and role-specific dashboards for administrators, receptionists,
   and doctors.
 - Management screens for departments, doctors, patients, appointments, and
@@ -70,7 +70,7 @@ Start MySQL and the PHP server as shown below. Open
 the protected PHP pages. The older HTML staff pages are interface previews
 that keep sample edits in browser storage.
 
-### Predeployment acceptance checklist
+### Acceptance checklist
 
 | Page | Check using fictional data |
 | --- | --- |
@@ -83,7 +83,32 @@ that keep sample edits in browser storage.
 | Users | As Administrator, create a fictional account, reset its password, deactivate it, and verify the old session and password no longer work. Check that other roles cannot access User Management. |
 | Dashboard | Choose a date that has visits and verify the schedule, totals, status filter, role-specific links, and Bethlehem weather. Check loading/error feedback if the weather provider is unavailable. |
 | Public directory | Verify live doctor cards, name and specialty filtering, and Retry during an API failure. Verify the public JSON includes only directory fields. |
-| Browser and hosting | Check keyboard navigation, mobile layout, input feedback, and persistence after reload before publishing. Repeat the workflow against the HTTPS site after deployment. |
+| Browser and hosting | Check keyboard navigation, mobile layout, input feedback, and persistence after reload on the HTTPS site. Record results in the Live acceptance status table. |
+
+### Live acceptance status
+
+The following checks were performed against the public HTTPS site on December
+4, 2026. This is a partial acceptance check, not a claim that every rubric
+requirement has been tested.
+
+| Check | Result |
+| --- | --- |
+| Public site and doctors directory | Passed: page loaded and displayed 10 doctors. Name search, combined filters, and clearing filters updated the results. |
+| Public doctors JSON API | Passed: `backend/api/public/doctors.php` returned doctor-directory JSON without a login. The response contained public directory fields. |
+| Signed-out page protection | Passed: opening the dashboard while signed out redirected to Staff Login. |
+| Administrator dashboard | Passed: Administrator access loaded the live totals and staff tools. The dashboard displayed Bethlehem weather from Open-Meteo with source attribution. |
+| Live searches | Passed: department search returned the matching department; doctor ID search returned one matching doctor. |
+| Dashboard filters | Passed: selecting a date with appointments displayed them; selecting Completed narrowed the schedule. |
+| Receptionist and Doctor permissions | Not yet verified on the live host. Test each role and confirm forbidden actions are rejected by PHP. |
+| Hosted create/edit/status operations | Not yet verified. Complete the acceptance checklist with fictional data and confirm changes persist after reload. |
+| Mobile, keyboard, and reduced-motion appearance | Not yet verified in a browser. Check small-screen layout, keyboard focus/navigation, and the operating-system reduced-motion setting. |
+| Weather failure handling | Live success and attribution were verified; outage/retry behavior still needs a check. |
+
+The live URL must be hosted on InfinityFree to satisfy the assignment. Confirm
+the hosting provider and hosted MySQL configuration in the hosting control
+panel before submitting. Keep database credentials and demo passwords out of
+this README and Git. Provide demo account passwords to the instructor
+privately.
 
 ## Full application setup and deployment
 
@@ -108,14 +133,14 @@ Requirements: PHP 8.0+ with MySQLi and mysqlnd, MySQL/MariaDB, and a PHP web ser
    `password_hash()`; the command never prints passwords. On macOS or a PHP
    installation on PATH, use `php` instead of the Windows executable path.
 6. From the project root, run `C:\xampp\php\php.exe -S 127.0.0.1:8080 -t . router.php`.
-   Open `http://127.0.0.1:8080/frontend/index.html` for the public homepage or
-   `http://127.0.0.1:8080/frontend/login.html` for staff login. The development server is
+   Open `http://127.0.0.1:8080/frontend/login.html`. The development server is
    for local use only. The router serves the frontend and API and blocks
    requests to project files such as database configuration and SQL scripts.
 
-On this development machine, `carepoint_dev` already contains the base schema
-and doctor-account migration. Keep using the existing private database
-configuration and demo accounts. XAMPP's local root account
+On this development machine, `carepoint_dev` has already been created, imported,
+and migrated. Private local configuration and generated demo passwords are in
+the ignored files above. MySQL and the local PHP server were started for testing.
+Use the existing setup rather than importing it again. XAMPP's local root account
 is used only for local development; use the hosting panel's assigned account live.
 
 Live Server does not execute PHP. Use the PHP URL for authentication; frontend
@@ -124,7 +149,7 @@ Opening the login HTML directly shows a link to the local PHP URL. The fields
 remain editable when the server is unreachable, and sign-in becomes available
 once the page has connected.
 
-### Documented schema changes
+### Documented schema change
 
 `001-doctor-accounts.sql` adds nullable, unique `Users.DoctorID`, referencing
 `Doctor.DoctorID` with `ON UPDATE CASCADE ON DELETE RESTRICT`. Other roles can
@@ -181,9 +206,16 @@ operations on existing records. Specify `data.active` as a JSON boolean and
 own administrator role. The server returns 409 when database relationships or
 unique values prevent a write.
 
-### Hosted setup (pending deployment)
+### Hosted setup and deployment
 
-Create the database through the InfinityFree panel. Import
+Live URL: <https://carepointhospital.site.je/frontend/index.html>
+
+This URL is publicly reachable over HTTPS. Confirm that the hosting account is
+InfinityFree, as required by the assignment, and that the application uses the
+MySQL database assigned by that hosting account.
+
+For a fresh deployment or database rebuild, create the database through the
+InfinityFree panel. Import
 `backend/sql/hospital-hosted.sql` into its assigned database, then apply the
 doctor-account migration once. Configure `database.local.php` with the panel's
 database hostname, name, username, and password (do not assume localhost).
@@ -191,5 +223,7 @@ Generate demo password hashes locally with PHP and set those hashes through
 the database panel; do not upload the private accounts file or CLI tools.
 Upload the required frontend, PHP API, includes, and private server-side config;
 keep SQL files and setup tools outside the public website. Use HTTPS and verify
-login/logout for all roles on the hosted site. Repeat the acceptance checklist on the hosted site and record its public URL.
-Share demo passwords privately and never include hosting secrets in Git.
+login/logout for all roles on the hosted site. Complete the remaining items in
+the Live acceptance status table, then update their results based on what the
+team actually tests. Share demo passwords privately and never include hosting
+secrets in Git.
