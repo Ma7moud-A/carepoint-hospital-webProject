@@ -12,7 +12,8 @@ for the SWER353 Web Technologies course at Bethlehem University.
 The local application uses MySQL for staff authentication, the dashboard,
 Departments, Doctors, Patients, Appointments, Medical Records, User Management,
 and the public doctors directory. The dashboard gets Bethlehem weather from
-Open-Meteo. A public HTTPS deployment is available at
+Open-Meteo. The application is deployed on InfinityFree and is publicly
+reachable over HTTPS at
 <https://carepointhospital.site.je/frontend/index.html>.
 
 Implementation smoke checks passed locally for the public doctors endpoint,
@@ -52,7 +53,7 @@ PHP enforces these permissions on the server.
 - Native JavaScript, Fetch API, and JSON for asynchronous interactions
 - PHP sessions and procedural MySQLi with prepared statements
 - MySQL using the supplied `HospitalDB` schema
-- InfinityFree for the final hosted application and database
+- InfinityFree hosting for the PHP application and MySQL database
 
 ## Project structure
 
@@ -60,7 +61,39 @@ PHP enforces these permissions on the server.
 | --- | --- |
 | `frontend/` | Public pages, staff screens, styles, and browser assets |
 | `backend/` | PHP authentication, database access, API endpoints, and SQL setup |
-| `README.md` | Project overview and setup instructions |
+| `docs/` | Course project report and original database reference |
+| `router.php` | Local PHP development-server router |
+| `README.md` | Project overview, setup, deployment, and submission instructions |
+
+## Final submission package
+
+The instructor requested one ZIP archive containing the complete project files
+and the database SQL file. The live URL and demo account credentials should be
+provided separately in the submission Excel sheet.
+
+Include the application source (`frontend/`, `backend/`, and `router.php`),
+the README, the SQL setup files, and the course project report in `docs/`.
+
+**Use `backend/sql/hospital-hosted.sql` for a clean local or InfinityFree
+database import.** It creates the application tables and inserts fictional
+sample data but does not create or drop a database. Create an empty database
+first through phpMyAdmin or the InfinityFree control panel, import this file,
+and then apply `backend/sql/001-doctor-accounts.sql` once.
+
+The file `docs/Hospital_Management_Database (1).sql` is the original database
+reference script. It contains `DROP DATABASE IF EXISTS HospitalDB`; do not
+import it into a database that contains data. Do not import it in addition to
+`backend/sql/hospital-hosted.sql`.
+
+Do not include `backend/config/database.local.php`,
+`backend/config/accounts.local.php`, hosting credentials, or other private
+configuration files in the ZIP or public Git repository. These files are
+excluded by `.gitignore`. Provide demo usernames and passwords only through
+the instructor's private submission channel.
+
+Before uploading the ZIP, extract it into a new folder and verify that the
+application source, both files in `backend/sql/`, and the project report are
+present.
 
 ## Run the complete application
 
@@ -137,17 +170,46 @@ Requirements: PHP 8.0+ with MySQLi and mysqlnd, MySQL/MariaDB, and a PHP web ser
    for local use only. The router serves the frontend and API and blocks
    requests to project files such as database configuration and SQL scripts.
 
-On this development machine, `carepoint_dev` has already been created, imported,
-and migrated. Private local configuration and generated demo passwords are in
-the ignored files above. MySQL and the local PHP server were started for testing.
-Use the existing setup rather than importing it again. XAMPP's local root account
-is used only for local development; use the hosting panel's assigned account live.
+After completing the local setup once, reuse the existing development database
+rather than importing it again. Use local MySQL credentials only for local
+development. The hosted application must use the separate database credentials
+assigned by InfinityFree.
 
 Live Server does not execute PHP. Use the PHP URL for authentication; frontend
 and backend must share the same origin. No permissive CORS configuration is needed.
 Opening the login HTML directly shows a link to the local PHP URL. The fields
 remain editable when the server is unreachable, and sign-in becomes available
 once the page has connected.
+
+### Documented schema change
+
+The base SQL file inserts the three demo users with placeholder password hashes.
+Those placeholders are intentionally not valid login passwords. Replace them
+before testing a fresh database.
+
+For local development, create the private `backend/config/accounts.local.php`
+file described above and run `backend/tools/set-demo-passwords.php`. The tool
+uses PHP `password_hash()` and updates the local database without printing the
+passwords.
+
+For a fresh InfinityFree database, generate each hash locally with PHP:
+
+```bash
+php -r "echo password_hash('YOUR_DEMO_PASSWORD', PASSWORD_DEFAULT), PHP_EOL;"
+```
+
+Then use phpMyAdmin in the InfinityFree control panel to update the matching
+`Users.PasswordHash` value. For example:
+
+```sql
+UPDATE Users
+SET PasswordHash = 'PASTE_THE_GENERATED_HASH_HERE'
+WHERE Username = 'admin';
+```
+
+Repeat for `receptionist` and `doctor1`, using the corresponding demo passwords
+from the private submission sheet. Never put plain-text passwords in SQL,
+README files, frontend code, or Git.
 
 ### Documented schema change
 
@@ -210,20 +272,29 @@ unique values prevent a write.
 
 Live URL: <https://carepointhospital.site.je/frontend/index.html>
 
-This URL is publicly reachable over HTTPS. Confirm that the hosting account is
-InfinityFree, as required by the assignment, and that the application uses the
-MySQL database assigned by that hosting account.
+The application is deployed on InfinityFree, as required by the assignment,
+and is publicly reachable over HTTPS. The hosted PHP application must connect
+to the MySQL database assigned to this hosting account.
 
 For a fresh deployment or database rebuild, create the database through the
 InfinityFree panel. Import
-`backend/sql/hospital-hosted.sql` into its assigned database, then apply the
-doctor-account migration once. Configure `database.local.php` with the panel's
-database hostname, name, username, and password (do not assume localhost).
-Generate demo password hashes locally with PHP and set those hashes through
-the database panel; do not upload the private accounts file or CLI tools.
-Upload the required frontend, PHP API, includes, and private server-side config;
-keep SQL files and setup tools outside the public website. Use HTTPS and verify
-login/logout for all roles on the hosted site. Complete the remaining items in
-the Live acceptance status table, then update their results based on what the
-team actually tests. Share demo passwords privately and never include hosting
-secrets in Git.
+`backend/sql/hospital-hosted.sql` into the empty database, then apply the
+doctor-account migration once. Create `backend/config/database.local.php` on the
+server using the exact database hostname, name, username, and password shown in
+the InfinityFree control panel; do not assume the hostname is `localhost`.
+This private file is excluded from Git and is protected by the
+`backend/config/.htaccess` rule.
+
+Set the three demo password hashes as described in the Demo accounts section.
+Do not upload `accounts.local.php` or expose plain-text passwords. Upload the
+required frontend files, PHP API endpoints, includes, and the private database
+configuration. Keep SQL scripts and setup tools outside the public document
+root where practical. If they remain inside the project tree, preserve the
+provided `.htaccess` protections and verify that direct browser requests to
+configuration and SQL files are denied. The password setup tool runs only from
+the PHP command line.
+
+Use HTTPS and verify login/logout for all three roles on the hosted site.
+Complete the remaining items in the Live acceptance status table, then update
+their results only after the team has actually tested them. Share demo
+passwords privately and never include hosting secrets in Git.
